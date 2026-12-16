@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gate Dash</title>
+<meta name="description" content="An English practice runner. Read the question, then run through the gate with the right answer.">
+<meta name="theme-color" content="#3566d6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gate Dash">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Lexend:wght@400;500;600&display=swap">
+<style>
+:root{
+  /* Layout: one centred play column. A question card floats over the top of a perspective running track; the two answers repeat as large touch buttons underneath. */
+  --page:#e8f0fb;
+  --ink:#13203d;
+  --ink-soft:#4a5a7a;
+  --card:#ffffff;
+  --line:#cfdcf0;
+  --track:#3566d6;
+  --track-alt:#2f5ec6;
+  --grass:#78c868;
+  --grass-alt:#6bbd5c;
+  --sky-top:#9ed5ff;
+  --sky-low:#eef9ff;
+  --accent:#ff7b1c;
+  --good:#0f9d58;
+  --bad:#e0383e;
+  --font-display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+  --font-body:'Lexend','Segoe UI',system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
+[hidden]{display:none!important}
+body{
+  margin:0;background:var(--page);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.4;
+  padding-top:max(16px,env(safe-area-inset-top,0px));
+  padding-bottom:max(16px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100vh;min-height:100dvh;
+  overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
+}
+button{touch-action:manipulation}
+.app{max-width:460px;margin:0 auto;display:grid;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.brand{font-family:var(--font-display);font-weight:800;font-size:1.6rem;letter-spacing:-.03em;margin:0;line-height:1}
+.hud{display:flex;align-items:center;gap:12px;font-weight:600;font-size:.95rem;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.hearts{display:flex;gap:3px}
+.hearts svg{width:22px;height:22px;fill:var(--bad);transition:fill .2s,transform .2s}
+.hearts svg.off{fill:var(--line);transform:scale(.85)}
+.ghost{font:inherit;font-size:.8rem;font-weight:500;color:var(--ink-soft);background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
+.ghost:hover{border-color:var(--ink-soft)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+.stage{position:relative;aspect-ratio:5/7;border-radius:20px;overflow:hidden;background:var(--sky-low);box-shadow:0 14px 30px -14px rgba(19,32,61,.45);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+
+.qcard{position:absolute;left:10px;right:10px;top:10px;background:var(--card);border-radius:16px;padding:11px 14px 12px;box-shadow:0 8px 20px -8px rgba(19,32,61,.5);cursor:pointer}
+.qcard.pop{animation:pop .28s cubic-bezier(.2,1.4,.5,1)}
+@keyframes pop{from{transform:translateY(-14px) scale(.96);opacity:.2}to{transform:none;opacity:1}}
+.qmeta{display:flex;justify-content:space-between;gap:8px;font-size:.7rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);font-weight:600}
+.qmeta .chip{color:var(--accent)}
+.qtext{font-family:var(--font-display);font-weight:700;font-size:1.3rem;line-height:1.22;margin:5px 0 0;text-wrap:balance;letter-spacing:-.01em}
+.slot{display:inline-block;min-width:3em;border-bottom:3px solid var(--accent);margin:0 .12em;text-align:center}
+.slot.good{color:var(--good);border-color:var(--good)}
+.qfb{margin:6px 0 0;font-size:.82rem;line-height:1.35;color:var(--ink-soft)}
+.qfb strong{color:var(--ink)}
+.qfb.good strong:first-child{color:var(--good)}
+.qfb.bad strong:first-child{color:var(--bad)}
+.progress{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:9px}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+
+.overlay{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:linear-gradient(to top,rgba(19,32,61,.6),rgba(19,32,61,0) 75%)}
+.sheet{background:var(--card);border-radius:18px;padding:16px;width:100%;max-height:100%;overflow:auto;display:grid;gap:10px;box-shadow:0 10px 30px -10px rgba(19,32,61,.6)}
+.sheet h2{font-family:var(--font-display);font-weight:800;font-size:1.55rem;letter-spacing:-.02em;margin:0;line-height:1.1}
+.sheet p{margin:0;color:var(--ink-soft);font-size:.9rem}
+.how{margin:0;padding-left:1.15rem;font-size:.88rem;color:var(--ink);display:grid;gap:2px}
+.levels{display:grid;gap:8px}
+.level,.btn{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:14px;cursor:pointer;text-align:left}
+.level{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;width:100%;box-shadow:0 3px 0 var(--ink)}
+.level:active,.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.level b{font-family:var(--font-display);font-size:1.1rem;font-weight:800}
+.level small{display:block;color:var(--ink-soft);font-size:.76rem;line-height:1.3}
+.badge{flex:none;background:var(--ink);color:#fff;border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:600}
+.best{font-size:.72rem;color:var(--ink-soft);font-weight:500;font-variant-numeric:tabular-nums}
+.stats{display:flex;gap:18px;font-variant-numeric:tabular-nums}
+.stats div{display:grid}
+.stats b{font-family:var(--font-display);font-size:1.6rem;font-weight:800;line-height:1}
+.stats span{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft);font-weight:600}
+.rev{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-height:150px;overflow:auto}
+.rev li{font-size:.86rem;border-left:4px solid var(--bad);padding-left:10px;line-height:1.35}
+.rev em{font-style:normal;color:var(--ink-soft);display:block;font-size:.78rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:10px 16px;font-weight:600;box-shadow:0 3px 0 var(--ink);text-align:center;flex:1 1 120px}
+.btn.primary{background:var(--accent)}
+
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice{font:inherit;font-weight:600;font-size:1.05rem;line-height:1.2;min-height:66px;min-width:0;border-radius:16px;border:2px solid var(--ink);background:var(--card);color:var(--ink);padding:10px 12px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:background .12s}
+.choice:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.choice[aria-pressed="true"]{background:var(--accent)}
+.choice:disabled{opacity:.55;cursor:default}
+.choice .arrow{font-family:var(--font-display);font-size:1.35rem;font-weight:800;flex:none}
+.choice .txt{min-width:0;overflow-wrap:anywhere;text-align:center}
+.hint{margin:0;text-align:center;font-size:.78rem;color:var(--ink-soft)}
+@media (prefers-reduced-motion:reduce){.qcard.pop{animation:none}.progress i,.hearts svg{transition:none}}
+
+/* ---- phone layer ---- */
+:root{--avail-h:calc(100vh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+@supports (height:100dvh){:root{--avail-h:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}}
+.stage{width:min(100%,max(220px,calc((var(--avail-h) - 185px) * 5 / 7)));margin-inline:auto;-webkit-touch-callout:none}
+.top{grid-area:top}.stage{grid-area:stage}.choices{grid-area:choices}.hint{grid-area:hint}
+.app{grid-template-areas:"top" "stage" "choices" "hint"}
+.hud .ghost[hidden]{display:none}
+/* landscape phones: track on the left, controls on the right */
+@media (orientation:landscape) and (max-height:520px){
+  .app{max-width:none;grid-template-columns:calc(var(--avail-h) * 5 / 7) minmax(0,1fr);grid-template-areas:"stage top" "stage choices" "stage hint";grid-template-rows:auto auto 1fr;align-items:start;column-gap:16px}
+  .stage{width:calc(var(--avail-h) * 5 / 7);margin:0}
+  .choices{grid-template-columns:1fr}
+  .choice{min-height:72px}
+  .hint{text-align:left}
+  .qtext{font-size:1.02rem}
+  .qcard{padding:9px 11px 10px}
+  .sheet{padding:12px}
+  .sheet h2{font-size:1.25rem}
+}
+@media (max-width:360px){.qtext{font-size:1.15rem}.brand{font-size:1.4rem}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1 class="brand">Gate Dash</h1>
+    <div class="hud">
+      <span>Score <b id="score">0</b></span>
+      <span class="hearts" id="hearts" role="img" aria-label="Lives"></span>
+      <button class="ghost" id="install" type="button" hidden>Install</button>
+      <button class="ghost" id="snd" type="button" aria-pressed="true">Sound on</button>
+    </div>
+  </header>
+
+  <section class="stage" id="stage">
+    <canvas id="c" width="400" height="560" role="img" aria-label="A student runs toward two gates. Run through the gate with the correct answer."></canvas>
+    <div class="qcard" id="qcard" hidden>
+      <div class="qmeta"><span><span class="chip" id="qcat"></span> &middot; <span id="qnum"></span></span><span id="qstreak"></span></div>
+      <p class="qtext" id="qtext" aria-live="polite"></p>
+      <p class="qfb" id="qfb" aria-live="polite"></p>
+      <div class="progress"><i id="qbar"></i></div>
+    </div>
+    <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+  </section>
+
+  <div class="choices">
+    <button class="choice" id="bL" type="button" aria-pressed="true" disabled><span class="arrow">&larr;</span><span class="txt" id="tL">Left gate</span></button>
+    <button class="choice" id="bR" type="button" aria-pressed="false" disabled><span class="txt" id="tR">Right gate</span><span class="arrow">&rarr;</span></button>
+  </div>
+  <p class="hint">Switch lanes with &larr; &rarr; or A D, or tap a side of the track.</p>
+</main>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const cv = $('#c'), ctx = cv.getContext('2d'), stage = $('#stage');
+const qcard = $('#qcard'), overlay = $('#overlay'), sheet = $('#sheet');
+const bL = $('#bL'), bR = $('#bR'), tL = $('#tL'), tR = $('#tR');
+
+/* ---------- world constants ---------- */
+const W = 400, H = 560, VY = 150, GY = 470, RW = 175, ZG = 8, LANE = RW * 0.5;
+const rs = getComputedStyle(document.documentElement);
+const tok = n => rs.getPropertyValue(n).trim();
+const COL = {
+  sky1: tok('--sky-top'), sky2: tok('--sky-low'), track: tok('--track'), track2: tok('--track-alt'),
+  grass: tok('--grass'), grass2: tok('--grass-alt'), ink: tok('--ink'), accent: tok('--accent'),
+  good: tok('--good'), bad: tok('--bad'), card: tok('--card')
+};
+const FONT = "Lexend,'Segoe UI',system-ui,sans-serif";
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- questions: [category, sentence, right, wrong, why] ---------- */
+const Q = (cat, s, right, wrong, why) => ({ cat, s, right, wrong, why });
+const LEVELS = [
+  { id: 'a1', name: 'Starter', cefr: 'A1', t: 10, blurb: 'Everyday basics: am/is/are, simple present, colours.', qs: [
+    Q('Grammar', 'I ___ a student.', 'am', 'is', "Use 'am' with I."),
+    Q('Grammar', 'She ___ to school every day.', 'goes', 'go', "With he, she and it, the verb takes -s or -es."),
+    Q('Grammar', 'There ___ two cats in the garden.', 'are', 'is', "Use 'are' with plural nouns."),
+    Q('Grammar', 'This is ___ apple.', 'an', 'a', "Use 'an' before a vowel sound."),
+    Q('Grammar', 'They ___ playing football now.', 'are', 'is', "Use 'are' with they, we and you."),
+    Q('Grammar', 'My brother ___ a bike.', 'has', 'have', "He, she and it use 'has'."),
+    Q('Question words', '___ is your name?', 'What', 'Where', "Use 'What' to ask for a name."),
+    Q('Prepositions', 'The book is ___ the table.', 'on', 'in', "Use 'on' for something resting on a surface."),
+    Q('Grammar', 'I ___ like coffee.', "don't", "doesn't", "Use don't with I, you, we and they."),
+    Q('Vocabulary', "Which word is a colour?", 'green', 'chair', "Green is a colour. A chair is furniture."),
+    Q('Grammar', 'He is my father. ___ name is Ali.', 'His', 'Her', "Use 'his' for a man and 'her' for a woman."),
+    Q('Grammar', 'We ___ breakfast at 7 o\'clock.', 'have', 'has', "Use 'have' with we, you, they and I."),
+    Q('Grammar', 'How ___ apples are there?', 'many', 'much', "Use 'many' with things you can count."),
+    Q('Vocabulary', "Which word is the opposite of 'hot'?", 'cold', 'big', "Cold is the opposite of hot."),
+    Q('Grammar', 'She is ___ than her sister.', 'taller', 'more tall', "Short adjectives add -er to compare."),
+    Q('Prepositions', 'I go to school ___ bus.', 'by', 'with', "We say 'by bus', 'by car', 'by train'."),
+    Q('Vocabulary', 'Today is Monday. Tomorrow is ___.', 'Tuesday', 'Sunday', "The day after Monday is Tuesday.")
+  ]},
+  { id: 'a2', name: 'Elementary', cefr: 'A2', t: 8.6, blurb: 'Past tense, comparing things, prepositions, modals.', qs: [
+    Q('Grammar', 'Yesterday I ___ to the market.', 'went', 'go', "'Go' becomes 'went' in the past simple."),
+    Q('Grammar', 'She has lived here ___ 2020.', 'since', 'for', "Use 'since' with a starting point in time."),
+    Q('Grammar', "I've known him ___ five years.", 'for', 'since', "Use 'for' with a length of time."),
+    Q('Grammar', 'If it rains, we ___ at home.', 'will stay', 'stayed', "First conditional: if + present, will + verb."),
+    Q('Grammar', 'This is the ___ film I have ever seen.', 'best', 'most good', "The superlative of 'good' is 'best'."),
+    Q('Grammar', 'You ___ wear a seatbelt. It is the law.', 'must', 'might', "Use 'must' for rules and strong obligation."),
+    Q('Prepositions', 'He is afraid ___ spiders.', 'of', 'from', "We say 'afraid of'."),
+    Q('Grammar', 'I was watching TV when the phone ___.', 'rang', 'rings', "Use the past simple for the short action that interrupts."),
+    Q('Grammar', "There isn't ___ milk in the fridge.", 'any', 'some', "Use 'any' in negative sentences."),
+    Q('Vocabulary', "Which word means 'very tired'?", 'exhausted', 'excited', "Exhausted means extremely tired."),
+    Q('Grammar', "I'm going to ___ my grandparents this weekend.", 'visit', 'visiting', "After 'going to', use the base verb."),
+    Q('Grammar', 'He plays the guitar ___ than me.', 'better', 'more good', "The comparative of 'good' is 'better'."),
+    Q('Grammar', 'What time does the train ___?', 'leave', 'leaves', "After 'does', use the base verb."),
+    Q('Prepositions', 'We arrived ___ the airport at noon.', 'at', 'to', "We say 'arrive at' a place and 'arrive in' a city."),
+    Q('Vocabulary', 'A person who cooks in a restaurant is a ___.', 'chef', 'pilot', "A chef cooks. A pilot flies planes."),
+    Q('Grammar', "I'd like ___ water, please.", 'some', 'many', "Water is uncountable, so use 'some', not 'many'.")
+  ]},
+  { id: 'b1', name: 'Intermediate', cefr: 'B1', t: 7.6, blurb: 'Conditionals, the passive, -ing or to, phrasal verbs.', qs: [
+    Q('Grammar', 'If I ___ more time, I would learn Spanish.', 'had', 'have', "Second conditional: if + past simple, would + verb."),
+    Q('Grammar', 'The report ___ by the manager yesterday.', 'was written', 'wrote', "Passive voice: was/were + past participle."),
+    Q('Grammar', 'I look forward ___ you soon.', 'to seeing', 'to see', "After 'look forward to', use the -ing form."),
+    Q('Grammar', 'She suggested ___ to the cinema.', 'going', 'to go', "'Suggest' is followed by the -ing form."),
+    Q('Grammar', 'By the time we arrived, the film ___.', 'had started', 'started', "Past perfect shows the earlier of two past actions."),
+    Q('Grammar', 'He is the man ___ car was stolen.', 'whose', 'who', "Use 'whose' to show possession."),
+    Q('Grammar', "I'm not used to ___ up early.", 'getting', 'get', "After 'used to' meaning 'accustomed to', use the -ing form."),
+    Q('Grammar', 'Despite ___ tired, she finished the race.', 'being', 'she was', "'Despite' is followed by a noun or an -ing form."),
+    Q('Grammar', 'You ___ have told me earlier! I could have helped.', 'should', 'can', "'Should have' criticises a past action."),
+    Q('Prepositions', 'She works ___ a nurse at the hospital.', 'as', 'like', "Use 'as' for a job or role."),
+    Q('Vocabulary', "Which word means 'to make something better'?", 'improve', 'reduce', "Improve means to make better. Reduce means to make smaller."),
+    Q('Grammar', 'I wish I ___ taller.', 'were', 'am', "After 'wish', use the past form for an unreal present wish."),
+    Q('Grammar', 'He denied ___ the window.', 'breaking', 'to break', "'Deny' is followed by the -ing form."),
+    Q('Vocabulary', 'The meeting was ___ because of the storm.', 'called off', 'called out', "'Called off' means cancelled."),
+    Q('Vocabulary', "We've run ___ milk. Can you buy some?", 'out of', 'away from', "'Run out of' means there is none left."),
+    Q('Grammar', 'She asked me where I ___.', 'lived', 'did I live', "In reported questions, use normal statement word order.")
+  ]}
+];
+const ROUND = 12;
+
+/* ---------- state ---------- */
+const S = { mode: 'menu', level: null, qs: [], i: 0, lives: 3, score: 0, streak: 0, right: 0, missed: [],
+  lane: 0, px: 200 - LANE, phase: 0, t: 0, gate: null, wait: 0, waitTotal: 0, shake: 0, flash: 0, flashCol: '',
+  stumble: 0, parts: [], last: [], demo: 0.8, mute: false };
+const laneX = l => 200 + (l ? LANE : -LANE);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const getBest = id => { try { return +localStorage.getItem('gatedash-best-' + id) || 0; } catch (e) { return 0; } };
+const setBest = (id, v) => { try { localStorage.setItem('gatedash-best-' + id, v); } catch (e) {} };
+
+/* ---------- sound ---------- */
+let actx = null;
+function beep(ok) {
+  if (S.mute) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = ok ? [660, 880] : [260, 180];
+    notes.forEach((f, k) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + k * 0.1;
+      o.type = ok ? 'triangle' : 'sawtooth'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+      o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.2);
+    });
+  } catch (e) {}
+}
+$('#snd').addEventListener('click', e => {
+  S.mute = !S.mute; e.currentTarget.textContent = S.mute ? 'Sound off' : 'Sound on';
+  e.currentTarget.setAttribute('aria-pressed', String(!S.mute));
+});
+
+/* ---------- phone helpers: haptics, screen wake lock, install ---------- */
+const buzz = ok => { if (S.mute) return; try { navigator.vibrate && navigator.vibrate(ok ? 18 : [70, 40, 70]); } catch (e) {} };
+let wakeLock = null;
+async function wake() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { wakeLock = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.mode === 'play') wake(); });
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!standalone) $('#install').hidden = false; });
+addEventListener('appinstalled', () => { installEvt = null; $('#install').hidden = true; });
+$('#install').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; $('#install').hidden = true; });
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+
+/* ---------- hearts / hud ---------- */
+const heartsEl = $('#hearts');
+for (let i = 0; i < 3; i++) heartsEl.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>');
+function hud() {
+  $('#score').textContent = S.score;
+  [...heartsEl.children].forEach((h, i) => h.classList.toggle('off', i >= S.lives));
+  heartsEl.setAttribute('aria-label', S.lives + ' lives left');
+  $('#qstreak').textContent = S.streak >= 2 ? 'Streak ×' + S.streak : '';
+}
+
+/* ---------- question card ---------- */
+function buildText(q, fill) {
+  const el = $('#qtext'); el.textContent = '';
+  const parts = q.s.split('___');
+  if (parts.length === 1) { el.textContent = q.s; return; }
+  el.append(parts[0]);
+  const sp = document.createElement('span');
+  sp.className = 'slot' + (fill ? ' good' : '');
+  sp.textContent = fill || ' ';
+  el.append(sp, parts[1]);
+}
+function renderQuestion() {
+  const q = S.qs[S.i], g = S.gate;
+  $('#qcat').textContent = q.cat;
+  $('#qnum').textContent = (S.i + 1) + ' / ' + S.qs.length;
+  buildText(q, null);
+  const fb = $('#qfb'); fb.textContent = ''; fb.className = 'qfb';
+  $('#qbar').style.width = (S.i / S.qs.length * 100) + '%';
+  tL.textContent = g.texts[0]; tR.textContent = g.texts[1];
+  qcard.classList.remove('pop'); void qcard.offsetWidth; qcard.classList.add('pop');
+  hud();
+}
+function feedback(ok, q, picked, pts) {
+  buildText(q, q.right);
+  const fb = $('#qfb'); fb.textContent = ''; fb.className = 'qfb ' + (ok ? 'good' : 'bad');
+  const head = document.createElement('strong');
+  head.textContent = ok ? 'Correct! +' + pts + ' ' : 'Not quite. ';
+  fb.append(head);
+  if (!ok) { const a = document.createElement('strong'); a.textContent = 'Answer: ' + q.right + '. '; fb.append(a); }
+  fb.append(q.why);
+  if (!ok) fb.append(' Tap this card or press Space to go on.');
+  $('#qbar').style.width = ((S.i + 1) / S.qs.length * 100) + '%';
+}
+
+/* ---------- flow ---------- */
+function setLane(l) {
+  S.lane = l;
+  bL.setAttribute('aria-pressed', String(l === 0));
+  bR.setAttribute('aria-pressed', String(l === 1));
+}
+function spawn() {
+  const q = S.qs[S.i], L = S.last;
+  let side = Math.random() < 0.5 ? 0 : 1;
+  if (L.length >= 2 && L[L.length - 1] === L[L.length - 2]) side = 1 - L[L.length - 1];
+  L.push(side);
+  const texts = []; texts[side] = q.right; texts[1 - side] = q.wrong;
+  S.gate = { d: 1, T: Math.max(5, S.level.t - 0.18 * S.i), correct: side, texts, state: 'approach', pass: 0, ok: null, picked: -1 };
+}
+function startGame(id) {
+  S.level = LEVELS.find(l => l.id === id);
+  S.qs = shuffle(S.level.qs).slice(0, ROUND);
+  Object.assign(S, { i: 0, lives: 3, score: 0, streak: 0, right: 0, missed: [], last: [], parts: [], shake: 0, flash: 0, stumble: 0, mode: 'play' });
+  setLane(0); S.px = laneX(0);
+  overlay.hidden = true; qcard.hidden = false;
+  bL.disabled = bR.disabled = false;
+  spawn(); renderQuestion(); wake();
+}
+function resolve() {
+  const g = S.gate, q = S.qs[S.i];
+  g.state = 'passing'; g.pass = 0; g.picked = S.lane;
+  const ok = S.lane === g.correct; g.ok = ok;
+  let pts = 0;
+  if (ok) {
+    S.streak++; S.right++; pts = 10 + Math.min(S.streak - 1, 5) * 2; S.score += pts;
+    burst(laneX(S.lane), GY - 110, [COL.good, '#ffd23f', '#ffffff'], 28);
+    S.flash = 0.35; S.flashCol = COL.good; S.wait = S.waitTotal = 1.9;
+  } else {
+    S.lives--; S.streak = 0; S.missed.push({ q, picked: g.texts[S.lane] });
+    burst(laneX(S.lane), GY - 60, [COL.bad, '#ffb3b5'], 16);
+    S.shake = 1; S.stumble = 1; S.flash = 0.6; S.flashCol = COL.bad; S.wait = S.waitTotal = 3.6;
+  }
+  beep(ok); buzz(ok); feedback(ok, q, g.texts[S.lane], pts); hud();
+}
+function next() {
+  if (S.lives <= 0 || S.i >= S.qs.length - 1) return end();
+  S.i++; spawn(); renderQuestion();
+}
+function skip() {
+  const g = S.gate;
+  if (S.mode === 'play' && g && g.state !== 'approach' && S.waitTotal - S.wait > 0.5) S.wait = 0;
+}
+
+/* ---------- overlays ---------- */
+function showMenu() {
+  S.mode = 'menu'; qcard.hidden = true; bL.disabled = bR.disabled = true;
+  tL.textContent = 'Left gate'; tR.textContent = 'Right gate';
+  S.lives = 3; S.score = 0; S.streak = 0; hud();
+  sheet.innerHTML = '<h2>Pick a level</h2>' +
+    '<ol class="how"><li>Read the question at the top.</li><li>Switch lanes to line up with an answer.</li><li>Run through the gate with the right one. You have 3 lives.</li></ol>' +
+    '<div class="levels">' + LEVELS.map(l => {
+      const b = getBest(l.id);
+      return '<button class="level" type="button" data-level="' + l.id + '"><span><b>' + l.name + '</b><small>' + l.blurb + '</small>' +
+        (b ? '<span class="best">Best score ' + b + '</span>' : '') + '</span><span class="badge">' + l.cefr + '</span></button>';
+    }).join('') + '</div>' +
+    (isIOS && !standalone ? '<p class="best">To install: tap the Share button, then Add to Home Screen.</p>' : '');
+  overlay.hidden = false;
+}
+function end() {
+  S.mode = 'end'; qcard.hidden = true; bL.disabled = bR.disabled = true;
+  const id = S.level.id, prev = getBest(id), newBest = S.score > prev;
+  if (newBest) setBest(id, S.score);
+  const title = S.lives <= 0 ? 'Out of lives' : (S.missed.length === 0 ? 'Perfect run' : 'Round complete');
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const review = S.missed.length ? '<p><b>Review these</b></p><ul class="rev">' + S.missed.map(m =>
+    '<li>' + esc(m.q.s.includes('___') ? m.q.s.replace('___', m.q.right) : m.q.s + ' → ' + m.q.right) +
+    '<em>You chose "' + esc(m.picked) + '". ' + esc(m.q.why) + '</em></li>').join('') + '</ul>' : '<p>No mistakes to review. Try the next level.</p>';
+  sheet.innerHTML = '<h2>' + title + '</h2>' +
+    '<div class="stats"><div><b>' + S.score + '</b><span>Score</span></div><div><b>' + S.right + '/' + (S.i + (S.gate && S.gate.state !== 'approach' ? 1 : 0)) + '</b><span>Correct</span></div><div><b>' + Math.max(prev, S.score) + '</b><span>' + (newBest ? 'New best' : 'Best') + '</span></div></div>' +
+    review +
+    '<div class="actions"><button class="btn primary" type="button" data-level="' + id + '">Play again</button><button class="btn" type="button" data-menu="1">Change level</button></div>';
+  overlay.hidden = false;
+}
+sheet.addEventListener('click', e => {
+  const l = e.target.closest('[data-level]'), m = e.target.closest('[data-menu]');
+  if (l) startGame(l.dataset.level); else if (m) showMenu();
+});
+
+/* ---------- input ---------- */
+bL.addEventListener('click', () => S.mode === 'play' && setLane(0));
+bR.addEventListener('click', () => S.mode === 'play' && setLane(1));
+qcard.addEventListener('click', skip);
+stage.addEventListener('pointerdown', e => {
+  if (S.mode !== 'play' || e.target.closest('.qcard')) return;
+  const r = stage.getBoundingClientRect();
+  setLane(e.clientX - r.left < r.width / 2 ? 0 : 1);
+});
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { if (S.mode === 'play') { setLane(0); e.preventDefault(); } }
+  else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { if (S.mode === 'play') { setLane(1); e.preventDefault(); } }
+  else if ((e.key === ' ' || e.key === 'Enter') && S.mode === 'play' && S.gate && S.gate.state !== 'approach' && !e.target.closest('button')) { skip(); e.preventDefault(); }
+});
+
+/* ---------- particles ---------- */
+function burst(x, y, cols, n) {
+  if (reduce) n = Math.ceil(n / 4);
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 180;
+    S.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0.7 + Math.random() * 0.5, max: 1.2, r: 2 + Math.random() * 3.5, c: cols[k % cols.length] });
+  }
+}
+
+/* ---------- update ---------- */
+function update(dt) {
+  S.t += dt;
+  S.phase += dt * (S.mode === 'play' ? 1.7 + 0.035 * S.i : 0.9);
+  S.px += (laneX(S.lane) - S.px) * Math.min(1, dt * 14);
+  S.shake = Math.max(0, S.shake - dt * 2.4); S.flash = Math.max(0, S.flash - dt * 1.6); S.stumble = Math.max(0, S.stumble - dt * 1.1);
+  for (const p of S.parts) { p.life -= dt; p.vy += 420 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  S.parts = S.parts.filter(p => p.life > 0);
+  if (S.mode !== 'play') { S.demo -= dt * 0.1; if (S.demo < 0.2) S.demo = 0.9; return; }
+  const g = S.gate; if (!g) return;
+  if (g.state === 'approach') {
+    g.d -= dt / g.T;
+    if (g.d <= 0) { g.d = 0; resolve(); }
+  } else {
+    if (g.state === 'passing') { g.pass += dt * 2; if (g.pass >= 1) g.state = 'gone'; }
+    S.wait -= dt;
+    if (S.wait <= 0) next();
+  }
+}
+
+/* ---------- drawing ---------- */
+function quad(a, b, c, d, e, f, g, h) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineTo(e, f); ctx.lineTo(g, h); ctx.closePath(); ctx.fill(); }
+function strip(l, r, za, zb, col) {
+  const sa = 1 / (1 + za), sb = 1 / (1 + zb), ya = VY + (GY - VY) * sa, yb = VY + (GY - VY) * sb;
+  ctx.fillStyle = col;
+  quad(200 + l * RW * sb, yb, 200 + r * RW * sb, yb, 200 + r * RW * sa, ya, 200 + l * RW * sa, ya);
+}
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+const CLOUDS = [{ x: 30, y: 60, v: 6, s: 1 }, { x: 190, y: 118, v: 9, s: .7 }, { x: 300, y: 40, v: 4, s: 1.2 }];
+function drawSky() {
+  const g = ctx.createLinearGradient(0, 0, 0, VY); g.addColorStop(0, COL.sky1); g.addColorStop(1, COL.sky2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, VY + 2);
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  for (const c of CLOUDS) {
+    const x = ((c.x + S.t * c.v) % (W + 160)) - 80;
+    ctx.beginPath(); ctx.arc(x, c.y, 16 * c.s, 0, 7); ctx.arc(x + 18 * c.s, c.y - 8 * c.s, 20 * c.s, 0, 7); ctx.arc(x + 40 * c.s, c.y, 15 * c.s, 0, 7); ctx.fill();
+  }
+  const hill = (base, amp, f, col, ph) => {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, VY);
+    for (let x = 0; x <= W; x += 8) ctx.lineTo(x, VY - base - amp * Math.sin(x * f + ph) - amp * .4 * Math.sin(x * f * 2.7));
+    ctx.lineTo(W, VY); ctx.closePath(); ctx.fill();
+  };
+  hill(26, 12, .018, '#b8e3a8', 1); hill(10, 8, .03, '#a3d994', 3);
+}
+function drawGround() {
+  ctx.fillStyle = COL.grass; ctx.fillRect(0, VY, W, H - VY);
+  const f = S.phase % 1, fl = Math.floor(S.phase);
+  for (let k = 40; k >= 0; k--) {
+    const z0 = Math.max(-0.25, k - f), z1 = k + 1 - f; if (z1 <= z0) continue;
+    const par = (k + fl) & 1;
+    const ya = VY + (GY - VY) / (1 + z0), yb = VY + (GY - VY) / (1 + z1);
+    if (par) { ctx.fillStyle = COL.grass2; ctx.fillRect(0, yb, W, ya - yb + 1); }
+    strip(-1, 1, z0, z1 + 0.02, par ? COL.track2 : COL.track);
+    strip(-1, -0.955, z0, z1 + 0.02, '#f4f8ff'); strip(0.955, 1, z0, z1 + 0.02, '#f4f8ff');
+    if (!par) { const za = Math.max(-0.25, z0), zb = z0 + 0.55; if (zb > za) strip(-0.018, 0.018, za, zb, 'rgba(244,248,255,.85)'); }
+    if (!par) {
+      const zm = k - f + 0.5; if (zm > -0.2) {
+        const s = 1 / (1 + zm), y = VY + (GY - VY) * s;
+        for (const sd of [-1, 1]) {
+          const x = 200 + sd * 1.22 * RW * s;
+          ctx.fillStyle = COL.accent; ctx.beginPath(); ctx.moveTo(x - 8 * s, y); ctx.lineTo(x + 8 * s, y); ctx.lineTo(x, y - 28 * s); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#fff'; quad(x - 4.4 * s, y - 13 * s, x + 4.4 * s, y - 13 * s, x + 3 * s, y - 19 * s, x - 3 * s, y - 19 * s);
+        }
+      }
+    }
+  }
+  const hz = ctx.createLinearGradient(0, VY, 0, VY + 70); hz.addColorStop(0, 'rgba(238,249,255,.85)'); hz.addColorStop(1, 'rgba(238,249,255,0)');
+  ctx.fillStyle = hz; ctx.fillRect(0, VY, W, 70);
+}
+function fit(text, maxW, maxH) {
+  ctx.font = '600 100px ' + FONT;
+  const m = t => ctx.measureText(t).width / 100;
+  let size = Math.min(maxH * 0.5, maxW / m(text)), lines = [text];
+  if (size < maxH * 0.42 && text.includes(' ')) {
+    const w = text.split(' '); let best = null;
+    for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), mw = Math.max(m(a), m(b)); if (!best || mw < best.mw) best = { a, b, mw }; }
+    const s2 = Math.min(maxH * 0.36, maxW / best.mw);
+    if (s2 > size) { size = s2; lines = [best.a, best.b]; }
+  }
+  return { size, lines };
+}
+function drawGate(g, texts) {
+  const z = g.state === 'approach' ? ZG * g.d : -0.55 * Math.min(1, g.pass);
+  const s = 1 / (1 + z), y = VY + (GY - VY) * s;
+  const gw = 150 * s, gh = 190 * s, post = 10 * s, bh = 62 * s;
+  for (let l = 0; l < 2; l++) {
+    const cx = 200 + (l ? LANE : -LANE) * s, x0 = cx - gw / 2, resolved = g.state !== 'approach';
+    const isRight = resolved && l === g.correct, isWrong = resolved && !g.ok && l === g.picked;
+    ctx.fillStyle = 'rgba(19,32,61,.22)'; ctx.beginPath(); ctx.ellipse(cx, y + 2 * s, gw * .55, 7 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = isRight ? 'rgba(15,157,88,.30)' : isWrong ? 'rgba(224,56,62,.30)' : 'rgba(255,255,255,.14)';
+    ctx.fillRect(x0, y - gh + bh, gw, gh - bh);
+    ctx.fillStyle = COL.ink;
+    rr(x0 - post, y - gh, post, gh, 3 * s); ctx.fill(); rr(x0 + gw, y - gh, post, gh, 3 * s); ctx.fill();
+    rr(x0 - post - 5 * s, y - gh, gw + post * 2 + 10 * s, bh, 12 * s); ctx.fill();
+    ctx.fillStyle = isRight ? COL.good : isWrong ? COL.bad : '#ffffff';
+    rr(x0 - post - 1 * s, y - gh + 3 * s, gw + post * 2 + 2 * s, bh - 6 * s, 9 * s); ctx.fill();
+    const t = texts[l], f = fit(t, gw + post * 2 - 12 * s, bh - 6 * s);
+    if (f.size > 3) {
+      ctx.fillStyle = (isRight || isWrong) ? '#fff' : COL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '600 ' + f.size + 'px ' + FONT;
+      const lh = f.size * 1.08, cy = y - gh + bh / 2, y0 = cy - (f.lines.length - 1) * lh / 2;
+      f.lines.forEach((ln, k) => ctx.fillText(ln, cx, y0 + k * lh));
+    }
+  }
+}
+function drawRunner() {
+  const t = S.t, sw = Math.sin(t * 11), bob = Math.abs(Math.cos(t * 11)) * 3;
+  ctx.save(); ctx.translate(S.px, GY);
+  ctx.fillStyle = 'rgba(19,32,61,.3)'; ctx.beginPath(); ctx.ellipse(0, 2, 26, 7, 0, 0, 7); ctx.fill();
+  ctx.rotate(Math.sin(t * 34) * 0.1 * S.stumble); ctx.translate(0, -bob);
+  ctx.lineCap = 'round';
+  for (const sd of [-1, 1]) {
+    const lift = Math.max(0, sd * sw) * 16;
+    ctx.strokeStyle = '#1d2b4f'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(sd * 8, -40); ctx.lineTo(sd * 8, -9 - lift); ctx.stroke();
+    ctx.fillStyle = '#fff'; rr(sd * 8 - 8.5, -10 - lift, 17, 10, 4); ctx.fill();
+  }
+  for (const sd of [-1, 1]) {
+    const sg = -sd * sw * 10;
+    ctx.strokeStyle = '#e0640d'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(sd * 18, -84); ctx.lineTo(sd * 24, -58 + sg); ctx.stroke();
+    ctx.fillStyle = '#e8a878'; ctx.beginPath(); ctx.arc(sd * 24, -55 + sg, 4.5, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = COL.accent; rr(-18, -94, 36, 54, 12); ctx.fill();
+  ctx.fillStyle = '#17b3a3'; rr(-13, -90, 26, 36, 8); ctx.fill();
+  ctx.fillStyle = '#0f8a7d'; rr(-9, -67, 18, 11, 4); ctx.fill();
+  ctx.fillStyle = '#e8a878'; ctx.fillRect(-5, -99, 10, 7);
+  ctx.beginPath(); ctx.arc(-14, -108, 3, 0, 7); ctx.arc(14, -108, 3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2a1c18'; ctx.beginPath(); ctx.arc(0, -109, 14.5, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function draw() {
+  const k = cv.width / W;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.save();
+  if (S.shake > 0 && !reduce) ctx.translate((Math.random() - .5) * 10 * S.shake, (Math.random() - .5) * 8 * S.shake);
+  drawSky(); drawGround();
+  const g = S.gate;
+  if (S.mode === 'menu') drawGate({ state: 'approach', d: S.demo }, ['goes', 'go']);
+  if (S.mode === 'play' && g && g.state === 'approach') { drawGate(g, g.texts); drawRunner(); }
+  else { drawRunner(); if (S.mode === 'play' && g && g.state === 'passing') drawGate(g, g.texts); }
+  for (const p of S.parts) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.5)); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (S.flash > 0) { ctx.fillStyle = S.flashCol; ctx.globalAlpha = S.flash * 0.3; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+}
+
+/* ---------- sizing + loop ---------- */
+function size() {
+  const r = stage.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = Math.max(200, Math.round(r.width * dpr));
+  if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * H / W); }
+}
+new ResizeObserver(size).observe(stage); size();
+let last = performance.now();
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+  update(dt); draw(); requestAnimationFrame(frame);
+}
+showMenu();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
